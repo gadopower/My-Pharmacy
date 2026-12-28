@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<title>الأدوية وضبط تواريخ الصلاحية</title>
+<style>
+  body { font-family: Tahoma, Arial, sans-serif; background: #f4f6f9; margin: 0; padding: 15px; }
+  .header { background: #2e7d32; color: #fff; padding: 10px 15px; border-radius: 6px; display: flex; justify-content: space-between; margin-bottom: 12px; }
+  .header a { color: #ffeb3b; text-decoration: none; font-weight: bold; }
+  .box { background: #fff; padding: 12px; border-radius: 6px; margin-bottom: 12px; box-shadow: 0 1px 4px rgba(0,0,0,0.1); }
+  .form-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  input, button { padding: 6px; font-size: 13px; border: 1px solid #aaa; border-radius: 4px; }
+  button { cursor: pointer; font-weight: bold; background: #1976d2; color: #fff; border: none; }
+  table { width: 100%; border-collapse: collapse; background: #fff; }
+  th, td { border: 1px solid #ccc; padding: 6px; text-align: center; }
+  th { background: #c8e6c9; }
+</style>
+</head>
+<body>
+  <div class="header">
+    <div><strong>الأدوية وضبط تواريخ الصلاحية (التشغيلات)</strong></div>
+    <a href="/">العودة للرئيسية</a>
+  </div>
+  <div class="box">
+    <h3>إضافة صنف جديد</h3>
+    <div class="form-grid">
+      <input id="name" placeholder="اسم الدواء (مطلوب)">
+      <input id="generic_name" placeholder="الاسم العلمي">
+      <input id="barcode" placeholder="الباركود">
+      <input id="short_code" placeholder="الكود المختصر">
+      <input id="company" placeholder="الشركة">
+      <input id="shelf" placeholder="الرف">
+      <input id="public_price" type="number" step="0.01" placeholder="سعر الجمهور">
+      <input id="last_purchase_discount" type="number" step="0.1" placeholder="نسبة الخصم %">
+      <input id="units_per_pack" type="number" value="1" placeholder="عدد الأجزاء بالعلبة">
+      <input id="min_stock" type="number" value="2" placeholder="حد الطلب">
+      <input id="init_packs" type="number" value="0" placeholder="رصيد مبدئي (عبوة)">
+      <input id="init_expiry" value="12-2027" placeholder="الصلاحية MM-YYYY">
+    </div>
+    <button style="margin-top:8px; background:#2e7d32" onclick="addItem()">حفظ الصنف</button>
+  </div>
+  <div class="box">
+    <input id="search" style="width:300px; margin-bottom:8px" placeholder="بحث في الأصناف..." oninput="loadItems()">
+    <table>
+      <thead><tr><th>ID</th><th>الاسم</th><th>الباركود</th><th>الجمهور</th><th>التكلفة الحقيقية</th><th>الرصيد</th><th>أقرب صلاحية</th><th>التشغيلات</th></tr></thead>
+      <tbody id="list"></tbody>
+    </table>
+  </div>
+  <div id="batchBox" class="box" style="display:none">
+    <h3 id="batchTitle">ضبط تواريخ الصلاحية</h3>
+    <div id="batchesList"></div>
+    <div style="margin-top:8px; display:flex; gap:6px;">
+      <input id="b_packs" type="number" value="1" placeholder="عبوة" style="width:70px">
+      <input id="b_parts" type="number" value="0" placeholder="جزء" style="width:70px">
+      <input id="b_exp" value="12-2027" placeholder="MM-YYYY" style="width:100px">
+      <button onclick="addBatch()">إضافة تشغيلة</button>
+    </div>
+  </div>
+<script>
+let activeItemId = null;
+async function loadItems() {
+  const q = document.getElementById('search').value.trim();
+  const rows = await (await fetch('/api/items/search?q=' + encodeURIComponent(q))).json();
+  document.getElementById('list').innerHTML = rows.map(r => `<tr><td>${r.id}</td><td style="text-align:left">${r.name}</td><td>${r.barcode || '-'}</td><td>${r.public_price}</td><td>${(r.last_real_cost||0).toFixed(2)}</td><td>${r.total_packs}:${r.total_parts}</td><td>${r.nearest_expiry}</td><td><button onclick="openBatches(${r.id}, '${r.name.replace(/'/g,'')}')">ضبط الصلاحية</button></td></tr>`).join('');
+}
+async function addItem() {
+  const name = document.getElementById('name').value.trim(); if (!name) return alert('اكتب اسم الدواء');
+  const d = await (await fetch('/api/items', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({
+    name, generic_name: generic_name.value, barcode: barcode.value, short_code: short_code.value,
+    company: company.value, shelf: shelf.value, public_price: public_price.value,
+    last_purchase_discount: last_purchase_discount.value, units_per_pack: units_per_pack.value,
+    min_stock: min_stock.value, init_packs: init_packs.value, init_expiry: init_expiry.value
+  })})).json();
+  if (d.ok) { alert('تم إضافة الصنف'); loadItems(); } else alert(d.error || 'خطأ');
+}
+async function openBatches(id, name) {
+  activeItemId = id; document.getElementById('batchBox').style.display = 'block';
+  document.getElementById('batchTitle').textContent = 'تشغيلات وصلاحيات: ' + name;
+  const rows = await (await fetch(`/api/items/${id}/batches`)).json();
+  document.getElementById('batchesList').innerHTML = rows.map(b => `<div style="margin:4px 0">عبوة: <strong>${b.packs}</strong> | جزء: <strong>${b.parts}</strong> | صلاحية: <strong>${b.expiry_date}</strong> <button style="background:#c62828" onclick="delBatch(${b.id})">حذف</button></div>`).join('') || 'لا توجد تشغيلات مسجلة';
+}
+async function addBatch() {
+  await fetch(`/api/items/${activeItemId}/batches`, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ packs: b_packs.value, parts: b_parts.value, expiry_date: b_exp.value }) });
+  openBatches(activeItemId, document.getElementById('batchTitle').textContent.replace('تشغيلات وصلاحيات: ','')); loadItems();
+}
+async function delBatch(bid) { await fetch('/api/batches/' + bid, {method:'DELETE'}); openBatches(activeItemId, document.getElementById('batchTitle').textContent.replace('تشغيلات وصلاحيات: ','')); loadItems(); }
+loadItems();
+</script>
+</body>
+</html>

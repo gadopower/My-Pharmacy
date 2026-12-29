@@ -19,7 +19,7 @@ jobs:
           pip install -r requirements.txt pyinstaller
       - name: Build EXE
         run: |
-          pyinstaller --onefile --name MyPharmacy --add-data "templates;templates" app.py
+          pyinstaller --onefile --name MyPharmacy --add-data "templates;templates" --add-data "static;static" --add-data "data;data" app.py
       - name: Upload Artifact
         uses: actions/upload-artifact@v4
         with:

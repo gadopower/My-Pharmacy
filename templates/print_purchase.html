@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <title>فاتورة مشتريات #{{ purchase.id }}</title>
+  <style>
+  @font-face {
+    font-family: 'NotoKufiArabic';
+    src: url('/static/fonts/NotoKufiArabic-Regular.ttf') format('truetype');
+    font-weight: 400;
+  }
+  @font-face {
+    font-family: 'NotoKufiArabic';
+    src: url('/static/fonts/NotoKufiArabic-Bold.ttf') format('truetype');
+    font-weight: 700;
+  }
+  @page { size: A4 portrait; margin: 12mm; }
+  * { box-sizing: border-box; }
+  body {
+    font-family: 'NotoKufiArabic', Tahoma, Arial, sans-serif;
+    background: #e2e8f0;
+    margin: 0;
+    padding: 20px;
+    color: #0f172a;
+    font-size: 13px;
+  }
+  .toolbar {
+    max-width: 210mm;
+    margin: 0 auto 14px;
+    display: flex;
+    gap: 10px;
+    justify-content: flex-end;
+  }
+  .toolbar button {
+    font-family: inherit;
+    padding: 9px 18px;
+    border: none;
+    border-radius: 7px;
+    font-weight: 700;
+    cursor: pointer;
+    font-size: 13.5px;
+  }
+  .btn-print { background: #0284c7; color: #fff; }
+  .btn-close { background: #475569; color: #fff; }
+  .a4-sheet {
+    width: 210mm;
+    min-height: 280mm;
+    margin: 0 auto;
+    background: #fff;
+    padding: 14mm 14mm;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14);
+    border-radius: 4px;
+    display: flex;
+    flex-direction: column;
+  }
+  .inv-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    border-bottom: 2.5px solid #0f172a;
+    padding-bottom: 12px;
+    margin-bottom: 16px;
+  }
+  .inv-title {
+    display: inline-block;
+    background: #0f172a;
+    color: #fff;
+    padding: 4px 14px;
+    border-radius: 6px;
+    font-size: 15px;
+    font-weight: 700;
+    margin-bottom: 6px;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .meta-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px 18px;
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    padding: 10px 14px;
+    margin-bottom: 16px;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 16px;
+  }
+  th, td {
+    border: 1px solid #94a3b8;
+    padding: 7px 8px;
+    text-align: center;
+  }
+  th {
+    background: #f1f5f9;
+    font-weight: 700;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .summary-box {
+    margin-right: auto;
+    width: 290px;
+    border: 1.5px solid #334155;
+    border-radius: 6px;
+    overflow: hidden;
+  }
+  .summary-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 7px 12px;
+    border-bottom: 1px solid #cbd5e1;
+  }
+  .summary-row.total {
+    background: #0f172a;
+    color: #fff;
+    font-weight: 700;
+    font-size: 15px;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .inv-footer {
+    margin-top: auto;
+    padding-top: 16px;
+    border-top: 1px dashed #94a3b8;
+    display: flex;
+    justify-content: space-between;
+    font-size: 11.5px;
+    color: #475569;
+  }
+  @media print {
+    body { background: #fff; padding: 0; }
+    .toolbar { display: none !important; }
+    .a4-sheet {
+      width: 100%;
+      min-height: auto;
+      padding: 0;
+      box-shadow: none;
+      border-radius: 0;
+    }
+  }
+</style>
+</head>
+<body>
+  <div class="toolbar">
+    <button class="btn-print" onclick="window.print()">🖨️ طباعة / حفظ كـ PDF A4</button>
+    <button class="btn-close" onclick="window.close()">إغلاق</button>
+  </div>
+  <div class="a4-sheet">
+    <div class="inv-header">
+      <div>
+        <h2 style="margin:0 0 4px; font-size:20px;">{{ settings.get('pharmacy_name_ar', 'صيدلية تجريبية') }}</h2>
+        {% if settings.get('address') %}<div>العنوان: {{ settings.get('address') }}</div>{% endif %}
+        {% if settings.get('phone') %}<div>تليفون: {{ settings.get('phone') }}</div>{% endif %}
+      </div>
+      <div style="text-align:left;">
+        <div class="inv-title" style="background:#0284c7;">فاتورة مشتريات</div>
+        <div>رقم الفاتورة: <strong>#{{ purchase.id }}</strong></div>
+        <div>التاريخ: <strong>{{ purchase.created_at }}</strong></div>
+      </div>
+    </div>
+
+    <div class="meta-grid">
+      <div>المورد / المخزن: <strong>{{ purchase.supplier_name }}</strong></div>
+      {% if purchase.supplier_phone %}<div>تليفون المورد: {{ purchase.supplier_phone }}</div>{% endif %}
+      {% if purchase.invoice_ref %}<div>رقم فاتورة المورد: {{ purchase.invoice_ref }}</div>{% endif %}
+      {% if purchase.notes %}<div>ملاحظات: {{ purchase.notes }}</div>{% endif %}
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th style="width:36px;">م</th>
+          <th>اسم الصنف</th>
+          <th style="width:55px;">عبوة</th>
+          <th style="width:55px;">بونص</th>
+          <th style="width:75px;">سعر الجمهور</th>
+          <th style="width:65px;">خصم %</th>
+          <th style="width:85px;">إجمالي صيدلي</th>
+          <th style="width:85px;">التكلفة/علبة</th>
+          <th style="width:78px;">الصلاحية</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for it in items %}
+        <tr>
+          <td>{{ loop.index }}</td>
+          <td style="text-align:right; font-weight:700;">{{ it.item_name }}</td>
+          <td>{{ it.packs }}</td>
+          <td>{{ it.bonus }}</td>
+          <td>{{ "%.2f"|format(it.public_price) }}</td>
+          <td>{{ it.discount_pct }}%</td>
+          <td><strong>{{ "%.2f"|format(it.net_price) }}</strong></td>
+          <td>{{ "%.2f"|format(it.real_unit_cost) }}</td>
+          <td>{{ it.expiry_date or '-' }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <div class="summary-box">
+      <div class="summary-row"><span>إجمالي سعر الجمهور</span><strong>{{ "%.2f"|format(purchase.total_public) }} ج.م</strong></div>
+      <div class="summary-row"><span>إجمالي سعر الصيدلي</span><strong>{{ "%.2f"|format(purchase.total_net) }} ج.م</strong></div>
+      <div class="summary-row"><span>خصم نقدي إضافي</span><strong>{{ "%.2f"|format(purchase.cash_discount) }} ج.م</strong></div>
+      <div class="summary-row total" style="background:#0284c7;"><span>الصافي بعد الخصم</span><span>{{ "%.2f"|format(purchase.total_net - purchase.cash_discount) }} ج.م</span></div>
+      <div class="summary-row"><span>المدفوع</span><strong>{{ "%.2f"|format(purchase.paid) }} ج.م</strong></div>
+      <div class="summary-row"><span>المتبقي للمورد</span><strong>{{ "%.2f"|format(purchase.remaining) }} ج.م</strong></div>
+    </div>
+
+    <div class="inv-footer">
+      <div>مراجعة المخزن: ........................</div>
+      <div>اعتماد المدير: ........................</div>
+    </div>
+  </div>
+</body>
+</html>

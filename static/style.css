@@ -1,0 +1,352 @@
+@font-face {
+  font-family: 'NotoKufiArabic';
+  src: url('/static/fonts/NotoKufiArabic-Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-style: normal;
+}
+@font-face {
+  font-family: 'NotoKufiArabic';
+  src: url('/static/fonts/NotoKufiArabic-Bold.ttf') format('truetype');
+  font-weight: 700;
+  font-style: normal;
+}
+
+:root {
+  --bg: #f1f5f9;
+  --surface: #ffffff;
+  --sidebar: #0f172a;
+  --sidebar-hover: #1e293b;
+  --primary: #0ea5e9;
+  --primary-dark: #0284c7;
+  --success: #10b981;
+  --success-dark: #059669;
+  --warning: #f59e0b;
+  --danger: #ef4444;
+  --text: #1e293b;
+  --muted: #64748b;
+  --border: #e2e8f0;
+  --radius: 10px;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  font-family: 'NotoKufiArabic', 'Segoe UI', Tahoma, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  margin: 0;
+  display: flex;
+  min-height: 100vh;
+  font-size: 14px;
+}
+
+/* الشريط الجانبي */
+.sidebar {
+  width: 240px;
+  background: var(--sidebar);
+  color: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  padding: 18px 12px;
+  flex-shrink: 0;
+  box-shadow: -2px 0 12px rgba(15, 23, 42, 0.12);
+}
+
+.brand {
+  padding: 8px 12px 18px;
+  border-bottom: 1px solid rgba(255,255,255,0.08);
+  margin-bottom: 14px;
+}
+.brand h2 {
+  margin: 0;
+  font-size: 17px;
+  color: #38bdf8;
+}
+.brand small {
+  color: #94a3b8;
+  font-size: 11px;
+}
+
+.nav { display: flex; flex-direction: column; gap: 4px; flex: 1; }
+.nav a {
+  color: #cbd5e1;
+  text-decoration: none;
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-weight: 400;
+  transition: all 0.15s ease;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.nav a:hover { background: var(--sidebar-hover); color: #fff; }
+.nav a.active {
+  background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+  color: #fff;
+  font-weight: 700;
+  box-shadow: 0 4px 10px rgba(14, 165, 233, 0.25);
+}
+
+.sidebar-footer {
+  padding-top: 12px;
+  border-top: 1px solid rgba(255,255,255,0.08);
+  font-size: 11px;
+  color: #64748b;
+  text-align: center;
+}
+
+/* المحتوى الرئيسي */
+.main {
+  flex: 1;
+  padding: 22px 26px;
+  overflow-x: auto;
+}
+
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 18px;
+}
+.page-header h1 {
+  margin: 0;
+  font-size: 21px;
+  color: var(--text);
+}
+
+.card-box {
+  background: var(--surface);
+  border-radius: var(--radius);
+  padding: 16px 18px;
+  margin-bottom: 16px;
+  border: 1px solid var(--border);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+}
+
+/* الأزرار والحقول */
+input, select, textarea {
+  font-family: inherit;
+  padding: 8px 11px;
+  font-size: 13.5px;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  background: #fff;
+  color: var(--text);
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+input:focus, select:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.15);
+}
+
+.btn {
+  font-family: inherit;
+  padding: 8px 16px;
+  font-size: 13.5px;
+  font-weight: 700;
+  border: none;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: all 0.15s;
+  white-space: nowrap;
+}
+.btn-primary { background: var(--primary); color: #fff; }
+.btn-primary:hover { background: var(--primary-dark); }
+.btn-success { background: var(--success); color: #fff; }
+.btn-success:hover { background: var(--success-dark); }
+.btn-teal { background: #0d9488; color: #fff; }
+.btn-teal:hover { background: #0f766e; }
+.btn-danger { background: var(--danger); color: #fff; padding: 5px 10px; font-size: 12px; }
+.btn-danger:hover { background: #dc2626; }
+.btn-dark { background: #334155; color: #fff; }
+
+/* الجداول */
+table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--surface);
+  border-radius: var(--radius);
+  overflow: hidden;
+  border: 1px solid var(--border);
+}
+th, td {
+  padding: 9px 10px;
+  text-align: center;
+  border-bottom: 1px solid var(--border);
+}
+th {
+  background: #f8fafc;
+  color: #334155;
+  font-weight: 700;
+  font-size: 13px;
+}
+tbody tr:hover { background: #f8fafc; }
+
+/* شبكات البحث والإجماليات */
+.search-grid {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr 220px;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.input-group { display: flex; gap: 6px; }
+.input-group input { flex: 1; }
+
+.results {
+  background: #fff;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  max-height: 180px;
+  overflow-y: auto;
+  margin-bottom: 12px;
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.08);
+}
+.res-item {
+  padding: 9px 14px;
+  cursor: pointer;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.res-item:hover { background: #e0f2fe; }
+
+.totals-bar {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  margin-top: 14px;
+  align-items: center;
+}
+.totals-bar.blue-bar {
+  background: #f0f9ff;
+  border-color: #bae6fd;
+}
+
+/* كروت الصفحة الرئيسية */
+.dash-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  margin-top: 10px;
+}
+.dash-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 22px 18px;
+  text-decoration: none;
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+  transition: transform 0.15s, box-shadow 0.15s, border-color 0.15s;
+  border-top: 4px solid var(--primary);
+}
+.dash-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 18px rgba(15, 23, 42, 0.09);
+}
+.dash-card h3 { margin: 0; font-size: 17px; }
+.dash-card span { color: var(--muted); font-size: 12.5px; }
+.dash-card.c-green { border-top-color: var(--success); }
+.dash-card.c-blue { border-top-color: var(--primary); }
+.dash-card.c-amber { border-top-color: var(--warning); }
+.dash-card.c-purple { border-top-color: #8b5cf6; }
+.dash-card.c-rose { border-top-color: #f43f5e; }
+.dash-card.c-slate { border-top-color: #475569; }
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.stat-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 14px;
+  text-align: center;
+}
+.stat-card h2 { margin: 6px 0 0; font-size: 22px; color: var(--primary-dark); }
+.badge-cost { color: var(--success-dark); font-weight: 700; }
+
+
+/* تبويبات سجل الفواتير */
+.tabs { display: flex; gap: 8px; margin-bottom: 14px; }
+.tab-btn {
+  font-family: inherit;
+  padding: 9px 20px;
+  border: 1px solid var(--border);
+  background: #fff;
+  color: var(--text);
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 700;
+}
+.tab-btn.active {
+  background: var(--primary);
+  color: #fff;
+  border-color: var(--primary);
+}
+
+/* رأس الطباعة (يظهر في الطباعة / PDF فقط) */
+.print-header { display: none; }
+
+@page {
+  size: A4 portrait;
+  margin: 12mm;
+}
+
+@media print {
+  body {
+    background: #fff !important;
+    display: block !important;
+    font-size: 12px;
+    color: #000;
+  }
+  .sidebar, .no-print, button, .btn, .tabs {
+    display: none !important;
+  }
+  .main {
+    padding: 0 !important;
+    margin: 0 !important;
+    width: 100% !important;
+    overflow: visible !important;
+  }
+  .print-header {
+    display: flex !important;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 2px solid #0f172a;
+    padding-bottom: 10px;
+    margin-bottom: 14px;
+  }
+  .card-box, .stat-card {
+    box-shadow: none !important;
+    border: 1px solid #cbd5e1 !important;
+  }
+  table {
+    border: 1px solid #334155 !important;
+    border-radius: 0 !important;
+  }
+  thead { display: table-header-group; }
+  th, td {
+    border: 1px solid #94a3b8 !important;
+    padding: 6px 8px !important;
+    color: #000 !important;
+  }
+  th { background: #e2e8f0 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

@@ -3,66 +3,78 @@ import sys
 import threading
 import webbrowser
 from flask import Flask, render_template, request, jsonify
-from database import get_db, init_db, backup_db
+import tempfile
+from database import get_db, init_db, backup_db, import_drugs_from_csv
 
 if getattr(sys, 'frozen', False):
     template_folder = os.path.join(sys._MEIPASS, 'templates')
-    app = Flask(__name__, template_folder=template_folder)
+    static_folder = os.path.join(sys._MEIPASS, 'static')
+    app = Flask(__name__, template_folder=template_folder, static_folder=static_folder)
 else:
     app = Flask(__name__)
+
+@app.context_processor
+def inject_settings():
+    try:
+        conn = get_db()
+        s_rows = conn.execute("SELECT key, value FROM settings").fetchall()
+        conn.close()
+        return {"settings": {r["key"]: r["value"] for r in s_rows}}
+    except Exception:
+        return {"settings": {}}
 
 # ---- الصفحات الرئيسية ----
 @app.route("/")
 def index():
-    conn = get_db()
-    s_rows = conn.execute("SELECT key, value FROM settings").fetchall()
-    settings = {r["key"]: r["value"] for r in s_rows}
-    conn.close()
-    return render_template("index.html", settings=settings)
+    return render_template("index.html", active_page="index")
 
 @app.route("/sales")
 def sales_page():
     conn = get_db()
     customers = conn.execute("SELECT id, name FROM customers ORDER BY id ASC").fetchall()
     conn.close()
-    return render_template("sales.html", customers=customers)
+    return render_template("sales.html", customers=customers, active_page="sales")
 
 @app.route("/purchases")
 def purchases_page():
     conn = get_db()
     suppliers = conn.execute("SELECT id, name FROM suppliers ORDER BY id ASC").fetchall()
     conn.close()
-    return render_template("purchases.html", suppliers=suppliers)
+    return render_template("purchases.html", suppliers=suppliers, active_page="purchases")
 
 @app.route("/items")
 def items_page():
-    return render_template("items.html")
+    return render_template("items.html", active_page="items")
 
 @app.route("/shortages")
 def shortages_page():
-    return render_template("shortages.html")
+    return render_template("shortages.html", active_page="shortages")
 
 @app.route("/customers")
 def customers_page():
-    return render_template("customers.html")
+    return render_template("customers.html", active_page="customers")
 
 @app.route("/suppliers")
 def suppliers_page():
-    return render_template("suppliers.html")
+    return render_template("suppliers.html", active_page="suppliers")
 
 @app.route("/closing")
 def closing_page():
-    return render_template("closing.html")
+    return render_template("closing.html", active_page="closing")
 
 @app.route("/settings")
 def settings_page():
-    conn = get_db()
-    s_rows = conn.execute("SELECT key, value FROM settings").fetchall()
-    settings = {r["key"]: r["value"] for r in s_rows}
-    conn.close()
-    return render_template("settings.html", settings=settings)
+    return render_template("settings.html", active_page="settings")
 
 # ---- API: الأصناف والتشغيلات ----
+@app.route("/api/items/stats")
+def items_stats():
+    conn = get_db()
+    total = conn.execute("SELECT COUNT(*) FROM items").fetchone()[0]
+    stocked = conn.execute("SELECT COUNT(DISTINCT item_id) FROM batches WHERE packs > 0 OR parts > 0").fetchone()[0]
+    conn.close()
+    return jsonify({"total_items": total, "stocked_items": stocked})
+
 @app.route("/api/items/search")
 def search_items():
     q = request.args.get("q", "").strip()
@@ -74,18 +86,29 @@ def search_items():
                    COALESCE((SELECT SUM(parts) FROM batches WHERE item_id = i.id), 0) AS total_parts,
                    COALESCE((SELECT MIN(expiry_date) FROM batches WHERE item_id = i.id), '-') AS nearest_expiry
             FROM items i
-            ORDER BY i.id DESC LIMIT 100
+            ORDER BY total_packs DESC, i.id ASC LIMIT 80
         """).fetchall()
     else:
+        like_q = f"%{q}%"
+        start_q = f"{q}%"
         rows = conn.execute("""
             SELECT i.*,
                    COALESCE((SELECT SUM(packs) FROM batches WHERE item_id = i.id), 0) AS total_packs,
                    COALESCE((SELECT SUM(parts) FROM batches WHERE item_id = i.id), 0) AS total_parts,
                    COALESCE((SELECT MIN(expiry_date) FROM batches WHERE item_id = i.id), '-') AS nearest_expiry
             FROM items i
-            WHERE i.name LIKE ? OR i.generic_name LIKE ? OR i.barcode = ? OR i.short_code = ?
-            LIMIT 30
-        """, (f"%{q}%", f"%{q}%", q, q)).fetchall()
+            WHERE i.barcode = ? OR i.short_code = ?
+               OR i.name LIKE ? OR i.name_ar LIKE ? OR i.generic_name LIKE ?
+            ORDER BY
+              CASE
+                WHEN i.barcode = ? OR i.short_code = ? THEN 0
+                WHEN i.name LIKE ? OR i.name_ar LIKE ? THEN 1
+                ELSE 2
+              END,
+              total_packs DESC,
+              LENGTH(i.name) ASC
+            LIMIT 40
+        """, (q, q, like_q, like_q, like_q, q, q, start_q, start_q)).fetchall()
     conn.close()
     return jsonify([dict(r) for r in rows])
 
@@ -99,11 +122,11 @@ def create_item():
         disc = float(d.get("last_purchase_discount", 0) or 0)
         real_cost = pub * (1 - disc / 100)
         c.execute("""
-            INSERT INTO items (barcode, short_code, name, generic_name, company, shelf, units_per_pack, public_price, last_purchase_discount, last_real_cost, min_stock)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO items (barcode, short_code, name, name_ar, generic_name, company, shelf, units_per_pack, public_price, last_purchase_discount, last_real_cost, min_stock)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """, (
             d.get("barcode") or None, d.get("short_code", ""), d["name"].strip(),
-            d.get("generic_name", ""), d.get("company", ""), d.get("shelf", ""),
+            d.get("name_ar", "").strip(), d.get("generic_name", ""), d.get("company", ""), d.get("shelf", ""),
             int(d.get("units_per_pack", 1) or 1), pub, disc, real_cost,
             int(d.get("min_stock", 2) or 2)
         ))
@@ -119,6 +142,48 @@ def create_item():
         return jsonify({"error": str(e)}), 400
     finally:
         conn.close()
+
+
+@app.route("/api/items/<int:item_id>", methods=["PUT"])
+def update_item(item_id):
+    d = request.get_json()
+    conn = get_db()
+    try:
+        bc = (d.get("barcode") or "").strip() or None
+        conn.execute("""
+            UPDATE items
+            SET barcode = ?, short_code = ?, name_ar = ?, shelf = ?,
+                units_per_pack = ?, public_price = ?, min_stock = ?
+            WHERE id = ?
+        """, (
+            bc, (d.get("short_code") or "").strip(), (d.get("name_ar") or "").strip(),
+            (d.get("shelf") or "").strip(), int(d.get("units_per_pack", 1) or 1),
+            float(d.get("public_price", 0) or 0), int(d.get("min_stock", 0) or 0), item_id
+        ))
+        conn.commit()
+        return jsonify({"ok": True})
+    except Exception as e:
+        return jsonify({"error": str(e)}), 400
+    finally:
+        conn.close()
+
+@app.route("/api/items/import_csv", methods=["POST"])
+def upload_drugs_csv():
+    f = request.files.get("file")
+    if not f:
+        return jsonify({"error": "اختر ملف CSV أولاً"}), 400
+    update_prices = request.form.get("update_prices", "1") == "1"
+    with tempfile.NamedTemporaryFile(delete=False, suffix=".csv") as tmp:
+        f.save(tmp.name)
+        tmp_path = tmp.name
+    try:
+        added, updated, skipped = import_drugs_from_csv(tmp_path, update_prices=update_prices)
+        return jsonify({"ok": True, "added": added, "updated": updated, "skipped": skipped})
+    except Exception as e:
+        return jsonify({"error": str(e)}), 400
+    finally:
+        if os.path.exists(tmp_path):
+            os.remove(tmp_path)
 
 @app.route("/api/items/<int:item_id>/batches", methods=["GET", "POST"])
 def item_batches(item_id):
@@ -157,7 +222,7 @@ def get_shortages():
         SELECT i.id, i.name, i.company, i.shelf, i.min_stock, i.public_price,
                COALESCE((SELECT SUM(packs) FROM batches WHERE item_id = i.id), 0) AS total_packs
         FROM items i
-        WHERE COALESCE((SELECT SUM(packs) FROM batches WHERE item_id = i.id), 0) <= i.min_stock
+        WHERE i.min_stock > 0 AND COALESCE((SELECT SUM(packs) FROM batches WHERE item_id = i.id), 0) <= i.min_stock
         ORDER BY total_packs ASC
     """).fetchall()
     conn.close()
@@ -247,13 +312,32 @@ def save_purchase():
         real_unit_cost = (net / total_qty) if total_qty > 0 else 0
         exp = x.get("expiry_date", "12-2027")
 
+        # حساب متوسط التكلفة والخصم التراكمي المرجّح بالنسبة للعدد
+        item_info = c.execute("SELECT units_per_pack, last_real_cost FROM items WHERE id = ?", (item_id,)).fetchone()
+        upp = (item_info["units_per_pack"] or 1) if item_info else 1
+        old_avg_cost = (item_info["last_real_cost"] or 0.0) if item_info else 0.0
+
+        stock_row = c.execute("""
+            SELECT COALESCE(SUM(packs), 0) AS sp, COALESCE(SUM(parts), 0) AS spt
+            FROM batches WHERE item_id = ?
+        """, (item_id,)).fetchone()
+        old_qty = float(stock_row["sp"]) + (float(stock_row["spt"]) / upp)
+
+        combined_qty = old_qty + total_qty
+        if old_qty > 0 and old_avg_cost > 0 and combined_qty > 0:
+            weighted_avg_cost = ((old_qty * old_avg_cost) + net) / combined_qty
+        else:
+            weighted_avg_cost = real_unit_cost
+
+        weighted_avg_discount = round((1.0 - (weighted_avg_cost / pub)) * 100.0, 2) if pub > 0 else disc
+
         c.execute("""
             INSERT INTO purchase_items (purchase_id, item_id, packs, bonus, public_price, discount_pct, extra_discount_pct, net_price, real_unit_cost, expiry_date)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """, (purchase_id, item_id, packs, bonus, pub, disc, extra_disc, net, real_unit_cost, exp))
 
         c.execute("UPDATE items SET public_price = ?, last_purchase_discount = ?, last_real_cost = ? WHERE id = ?",
-                  (pub, disc, real_unit_cost, item_id))
+                  (pub, weighted_avg_discount, round(weighted_avg_cost, 4), item_id))
         c.execute("INSERT INTO batches (item_id, packs, parts, expiry_date, real_unit_cost) VALUES (?, ?, 0, ?, ?)",
                   (item_id, total_qty, exp, real_unit_cost))
 
@@ -308,11 +392,20 @@ def closing_summary():
     purch = conn.execute("SELECT COALESCE(SUM(paid),0) AS p FROM purchases WHERE date(created_at)=date('now','localtime')").fetchone()["p"]
     exp = conn.execute("SELECT COALESCE(SUM(amount),0) AS e FROM expenses WHERE kind='expense' AND date(created_at)=date('now','localtime')").fetchone()["e"]
     inc = conn.execute("SELECT COALESCE(SUM(amount),0) AS i FROM expenses WHERE kind='income' AND date(created_at)=date('now','localtime')").fetchone()["i"]
+    profit_row = conn.execute("""
+        SELECT COALESCE(SUM(si.line_total - (si.unit_cost * (si.packs + (CAST(si.parts AS REAL) / MAX(1, i.units_per_pack))))), 0) AS prof
+        FROM sale_items si
+        JOIN sales s ON s.id = si.sale_id
+        JOIN items i ON i.id = si.item_id
+        WHERE date(s.created_at) = date('now','localtime')
+    """).fetchone()
+    est_profit = profit_row["prof"] if profit_row else 0.0
     history = conn.execute("SELECT * FROM daily_closings ORDER BY id DESC LIMIT 20").fetchall()
     conn.close()
     return jsonify({
         "sales_paid": sales, "purchases_paid": purch, "expenses": exp, "incomes": inc,
         "net_cash": sales + inc - purch - exp,
+        "est_profit": est_profit,
         "history": [dict(r) for r in history]
     })
 
@@ -360,6 +453,74 @@ def save_settings():
 def manual_backup():
     path = backup_db("manual")
     return jsonify({"ok": True, "backup_file": path})
+
+
+@app.route("/invoices")
+def invoices_page():
+    return render_template("invoices.html", active_page="invoices")
+
+@app.route("/api/invoices")
+def invoices_api():
+    conn = get_db()
+    sales = conn.execute("""
+        SELECT s.*, COALESCE(c.name, 'عميل نقدي') AS customer_name
+        FROM sales s
+        LEFT JOIN customers c ON c.id = s.customer_id
+        ORDER BY s.id DESC LIMIT 100
+    """).fetchall()
+    purchases = conn.execute("""
+        SELECT p.*, COALESCE(sup.name, 'مورد') AS supplier_name
+        FROM purchases p
+        LEFT JOIN suppliers sup ON sup.id = p.supplier_id
+        ORDER BY p.id DESC LIMIT 100
+    """).fetchall()
+    conn.close()
+    return jsonify({
+        "sales": [dict(r) for r in sales],
+        "purchases": [dict(r) for r in purchases]
+    })
+
+@app.route("/print/sale/<int:sale_id>")
+def print_sale(sale_id):
+    conn = get_db()
+    sale = conn.execute("""
+        SELECT s.*, COALESCE(c.name, 'عميل نقدي') AS customer_name, c.phone AS customer_phone
+        FROM sales s
+        LEFT JOIN customers c ON c.id = s.customer_id
+        WHERE s.id = ?
+    """, (sale_id,)).fetchone()
+    if not sale:
+        conn.close()
+        return "الفاتورة غير موجودة", 404
+    items = conn.execute("""
+        SELECT si.*, i.name AS item_name, i.units_per_pack
+        FROM sale_items si
+        JOIN items i ON i.id = si.item_id
+        WHERE si.sale_id = ?
+    """, (sale_id,)).fetchall()
+    conn.close()
+    return render_template("print_sale.html", sale=sale, items=items)
+
+@app.route("/print/purchase/<int:purchase_id>")
+def print_purchase(purchase_id):
+    conn = get_db()
+    purchase = conn.execute("""
+        SELECT p.*, COALESCE(sup.name, 'مورد') AS supplier_name, sup.phone AS supplier_phone
+        FROM purchases p
+        LEFT JOIN suppliers sup ON sup.id = p.supplier_id
+        WHERE p.id = ?
+    """, (purchase_id,)).fetchone()
+    if not purchase:
+        conn.close()
+        return "فاتورة الشراء غير موجودة", 404
+    items = conn.execute("""
+        SELECT pi.*, i.name AS item_name
+        FROM purchase_items pi
+        JOIN items i ON i.id = pi.item_id
+        WHERE pi.purchase_id = ?
+    """, (purchase_id,)).fetchall()
+    conn.close()
+    return render_template("print_purchase.html", purchase=purchase, items=items)
 
 if __name__ == "__main__":
     init_db()

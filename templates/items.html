@@ -1,90 +1,187 @@
-<!DOCTYPE html>
-<html lang="ar" dir="rtl">
-<head>
-<meta charset="UTF-8">
-<title>الأدوية وضبط تواريخ الصلاحية</title>
-<style>
-  body { font-family: Tahoma, Arial, sans-serif; background: #f4f6f9; margin: 0; padding: 15px; }
-  .header { background: #2e7d32; color: #fff; padding: 10px 15px; border-radius: 6px; display: flex; justify-content: space-between; margin-bottom: 12px; }
-  .header a { color: #ffeb3b; text-decoration: none; font-weight: bold; }
-  .box { background: #fff; padding: 12px; border-radius: 6px; margin-bottom: 12px; box-shadow: 0 1px 4px rgba(0,0,0,0.1); }
-  .form-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-  input, button { padding: 6px; font-size: 13px; border: 1px solid #aaa; border-radius: 4px; }
-  button { cursor: pointer; font-weight: bold; background: #1976d2; color: #fff; border: none; }
-  table { width: 100%; border-collapse: collapse; background: #fff; }
-  th, td { border: 1px solid #ccc; padding: 6px; text-align: center; }
-  th { background: #c8e6c9; }
-</style>
-</head>
-<body>
-  <div class="header">
-    <div><strong>الأدوية وضبط تواريخ الصلاحية (التشغيلات)</strong></div>
-    <a href="/">العودة للرئيسية</a>
+{% extends "base.html" %}
+{% block title %}الأدوية والصلاحيات{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 style="margin:0">الأدوية وضبط تواريخ الصلاحية</h1>
+    <small id="statsLine" style="color:#64748b;">جاري تحميل إحصائيات قاعدة البيانات...</small>
   </div>
-  <div class="box">
-    <h3>إضافة صنف جديد</h3>
-    <div class="form-grid">
-      <input id="name" placeholder="اسم الدواء (مطلوب)">
-      <input id="generic_name" placeholder="الاسم العلمي">
-      <input id="barcode" placeholder="الباركود">
-      <input id="short_code" placeholder="الكود المختصر">
-      <input id="company" placeholder="الشركة">
-      <input id="shelf" placeholder="الرف">
-      <input id="public_price" type="number" step="0.01" placeholder="سعر الجمهور">
-      <input id="last_purchase_discount" type="number" step="0.1" placeholder="نسبة الخصم %">
-      <input id="units_per_pack" type="number" value="1" placeholder="عدد الأجزاء بالعلبة">
-      <input id="min_stock" type="number" value="2" placeholder="حد الطلب">
-      <input id="init_packs" type="number" value="0" placeholder="رصيد مبدئي (عبوة)">
-      <input id="init_expiry" value="12-2027" placeholder="الصلاحية MM-YYYY">
-    </div>
-    <button style="margin-top:8px; background:#2e7d32" onclick="addItem()">حفظ الصنف</button>
+  <div class="no-print" style="display:flex; gap:8px;">
+    <label class="btn btn-teal" style="cursor:pointer;">
+      📥 استيراد / تحديث CSV
+      <input type="file" id="csvFile" accept=".csv" style="display:none" onchange="uploadCsv()">
+    </label>
+    <button class="btn btn-dark" onclick="window.print()">🖨️ طباعة / PDF A4</button>
   </div>
-  <div class="box">
-    <input id="search" style="width:300px; margin-bottom:8px" placeholder="بحث في الأصناف..." oninput="loadItems()">
-    <table>
-      <thead><tr><th>ID</th><th>الاسم</th><th>الباركود</th><th>الجمهور</th><th>التكلفة الحقيقية</th><th>الرصيد</th><th>أقرب صلاحية</th><th>التشغيلات</th></tr></thead>
-      <tbody id="list"></tbody>
-    </table>
+</div>
+
+<div class="card-box no-print">
+  <h3 style="margin-top:0">إضافة صنف جديد يدوياً</h3>
+  <div class="form-grid">
+    <input id="name" placeholder="اسم الدواء بالإنجليزي (مطلوب)">
+    <input id="name_ar" placeholder="الاسم بالعربي (للبحث)">
+    <input id="generic_name" placeholder="المادة الفعالة / الاسم العلمي">
+    <input id="barcode" placeholder="الباركود">
+    <input id="short_code" placeholder="الكود المختصر">
+    <input id="company" placeholder="الشركة">
+    <input id="shelf" placeholder="الرف">
+    <input id="public_price" type="number" step="0.01" placeholder="سعر الجمهور">
+    <input id="last_purchase_discount" type="number" step="0.1" placeholder="نسبة الخصم %">
+    <input id="units_per_pack" type="number" value="1" placeholder="عدد الأجزاء بالعلبة">
+    <input id="min_stock" type="number" value="2" placeholder="حد الطلب (للنواقص)">
+    <input id="init_packs" type="number" value="0" placeholder="رصيد مبدئي (عبوة)">
+    <input id="init_expiry" value="12-2027" placeholder="الصلاحية MM-YYYY">
   </div>
-  <div id="batchBox" class="box" style="display:none">
-    <h3 id="batchTitle">ضبط تواريخ الصلاحية</h3>
-    <div id="batchesList"></div>
-    <div style="margin-top:8px; display:flex; gap:6px;">
-      <input id="b_packs" type="number" value="1" placeholder="عبوة" style="width:70px">
-      <input id="b_parts" type="number" value="0" placeholder="جزء" style="width:70px">
-      <input id="b_exp" value="12-2027" placeholder="MM-YYYY" style="width:100px">
-      <button onclick="addBatch()">إضافة تشغيلة</button>
-    </div>
+  <button class="btn btn-success" style="margin-top:10px" onclick="addItem()">+ حفظ الصنف</button>
+</div>
+
+<div id="editBox" class="card-box no-print" style="display:none; border:2px solid #0ea5e9; background:#f0f9ff;">
+  <h3 id="editTitle" style="margin-top:0; color:#0284c7;">تعديل سريع للصنف</h3>
+  <div class="form-grid">
+    <label>الباركود<input id="e_barcode" style="width:100%" placeholder="اسحب الباركود هنا..."></label>
+    <label>الكود المختصر<input id="e_short" style="width:100%"></label>
+    <label>الاسم بالعربي<input id="e_name_ar" style="width:100%"></label>
+    <label>سعر الجمهور<input id="e_price" type="number" step="0.01" style="width:100%"></label>
+    <label>عدد الأجزاء بالعلبة<input id="e_units" type="number" min="1" style="width:100%"></label>
+    <label>الرف<input id="e_shelf" style="width:100%"></label>
+    <label>حد الطلب (للنواقص)<input id="e_min" type="number" min="0" style="width:100%"></label>
   </div>
+  <div style="margin-top:10px; display:flex; gap:8px;">
+    <button class="btn btn-success" onclick="saveEdit()">💾 حفظ التعديل</button>
+    <button class="btn btn-dark" onclick="document.getElementById('editBox').style.display='none'">إغلاق</button>
+  </div>
+</div>
+
+<div id="batchBox" class="card-box no-print" style="display:none; border:2px solid #10b981;">
+  <h3 id="batchTitle" style="margin-top:0">ضبط تواريخ الصلاحية</h3>
+  <div id="batchesList"></div>
+  <div style="margin-top:10px; display:flex; gap:8px;">
+    <input id="b_packs" type="number" value="1" placeholder="عبوة" style="width:80px">
+    <input id="b_parts" type="number" value="0" placeholder="جزء" style="width:80px">
+    <input id="b_exp" value="12-2027" placeholder="MM-YYYY" style="width:110px">
+    <button class="btn btn-primary" onclick="addBatch()">+ إضافة تشغيلة</button>
+    <button class="btn btn-dark" onclick="document.getElementById('batchBox').style.display='none'">إغلاق</button>
+  </div>
+</div>
+
+<div class="card-box">
+  <input id="search" class="no-print" style="width:420px; max-width:100%; margin-bottom:12px" placeholder="ابحث وسط 25,070 دواء بالاسم العربي أو الإنجليزي أو الباركود أو المادة الفعالة..." oninput="debouncedLoad()">
+  <table>
+    <thead><tr><th>الاسم التجاري</th><th>الاسم بالعربي</th><th>الشركة</th><th>الباركود</th><th>الجمهور</th><th>متوسط الخصم</th><th>متوسط التكلفة</th><th>الرصيد</th><th>أقرب صلاحية</th><th class="no-print">إجراءات</th></tr></thead>
+    <tbody id="list"></tbody>
+  </table>
+</div>
+
 <script>
-let activeItemId = null;
+let activeItemId = null, editItemId = null, loadTimer = null, currentRows = [];
+
+function debouncedLoad() {
+  clearTimeout(loadTimer);
+  loadTimer = setTimeout(loadItems, 160);
+}
+
+async function loadStats() {
+  const s = await (await fetch('/api/items/stats')).json();
+  document.getElementById('statsLine').textContent = `إجمالي الأدوية في القاعدة: ${s.total_items.toLocaleString('ar-EG')} صنف | أصناف بها رصيد فعلي: ${s.stocked_items.toLocaleString('ar-EG')}`;
+}
+
 async function loadItems() {
   const q = document.getElementById('search').value.trim();
-  const rows = await (await fetch('/api/items/search?q=' + encodeURIComponent(q))).json();
-  document.getElementById('list').innerHTML = rows.map(r => `<tr><td>${r.id}</td><td style="text-align:left">${r.name}</td><td>${r.barcode || '-'}</td><td>${r.public_price}</td><td>${(r.last_real_cost||0).toFixed(2)}</td><td>${r.total_packs}:${r.total_parts}</td><td>${r.nearest_expiry}</td><td><button onclick="openBatches(${r.id}, '${r.name.replace(/'/g,'')}')">ضبط الصلاحية</button></td></tr>`).join('');
+  currentRows = await (await fetch('/api/items/search?q=' + encodeURIComponent(q))).json();
+  document.getElementById('list').innerHTML = currentRows.map((r, idx) => `
+    <tr>
+      <td style="text-align:right;font-weight:700">${r.name}<br><small style="color:#64748b;font-weight:400">${r.generic_name || ''}</small></td>
+      <td style="color:#0284c7;font-weight:700">${r.name_ar || '-'}</td>
+      <td><small>${r.company || '-'}</small></td>
+      <td>${r.barcode || '-'}</td>
+      <td><strong>${Number(r.public_price).toFixed(2)}</strong></td>
+      <td style="color:#0284c7;font-weight:700">${Number(r.last_purchase_discount || 0).toFixed(2)}%</td>
+      <td class="badge-cost">${Number(r.last_real_cost || 0).toFixed(2)}</td>
+      <td>${r.total_packs}:${r.total_parts}</td>
+      <td>${r.nearest_expiry}</td>
+      <td class="no-print" style="white-space:nowrap">
+        <button class="btn btn-teal" style="padding:5px 9px;font-size:12px" onclick="openEdit(${idx})">تعديل/باركود</button>
+        <button class="btn btn-primary" style="padding:5px 9px;font-size:12px" onclick="openBatches(${r.id}, '${r.name.replace(/'/g,'')}')">الصلاحيات</button>
+      </td>
+    </tr>
+  `).join('') || '<tr><td colspan="10">لا توجد نتائج مطابقة</td></tr>';
 }
+
+function openEdit(idx) {
+  const r = currentRows[idx];
+  editItemId = r.id;
+  document.getElementById('editTitle').textContent = 'تعديل سريع: ' + r.name;
+  document.getElementById('e_barcode').value = r.barcode || '';
+  document.getElementById('e_short').value = r.short_code || '';
+  document.getElementById('e_name_ar').value = r.name_ar || '';
+  document.getElementById('e_price').value = r.public_price || 0;
+  document.getElementById('e_units').value = r.units_per_pack || 1;
+  document.getElementById('e_shelf').value = r.shelf || '';
+  document.getElementById('e_min').value = r.min_stock || 0;
+  document.getElementById('editBox').style.display = 'block';
+  document.getElementById('e_barcode').focus();
+  window.scrollTo({top: 0, behavior: 'smooth'});
+}
+
+async function saveEdit() {
+  const res = await fetch('/api/items/' + editItemId, {
+    method: 'PUT',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({
+      barcode: e_barcode.value, short_code: e_short.value, name_ar: e_name_ar.value,
+      public_price: e_price.value, units_per_pack: e_units.value, shelf: e_shelf.value, min_stock: e_min.value
+    })
+  });
+  const d = await res.json();
+  if (d.ok) {
+    alert('تم تحديث بيانات الصنف بنجاح');
+    document.getElementById('editBox').style.display = 'none';
+    loadItems();
+  } else alert('خطأ: ' + (d.error || 'تعذر الحفظ'));
+}
+
 async function addItem() {
   const name = document.getElementById('name').value.trim(); if (!name) return alert('اكتب اسم الدواء');
   const d = await (await fetch('/api/items', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({
-    name, generic_name: generic_name.value, barcode: barcode.value, short_code: short_code.value,
+    name, name_ar: name_ar.value, generic_name: generic_name.value, barcode: barcode.value, short_code: short_code.value,
     company: company.value, shelf: shelf.value, public_price: public_price.value,
     last_purchase_discount: last_purchase_discount.value, units_per_pack: units_per_pack.value,
     min_stock: min_stock.value, init_packs: init_packs.value, init_expiry: init_expiry.value
   })})).json();
-  if (d.ok) { alert('تم إضافة الصنف'); loadItems(); } else alert(d.error || 'خطأ');
+  if (d.ok) { alert('تم إضافة الصنف'); loadItems(); loadStats(); } else alert(d.error || 'خطأ');
 }
+
 async function openBatches(id, name) {
   activeItemId = id; document.getElementById('batchBox').style.display = 'block';
   document.getElementById('batchTitle').textContent = 'تشغيلات وصلاحيات: ' + name;
   const rows = await (await fetch(`/api/items/${id}/batches`)).json();
-  document.getElementById('batchesList').innerHTML = rows.map(b => `<div style="margin:4px 0">عبوة: <strong>${b.packs}</strong> | جزء: <strong>${b.parts}</strong> | صلاحية: <strong>${b.expiry_date}</strong> <button style="background:#c62828" onclick="delBatch(${b.id})">حذف</button></div>`).join('') || 'لا توجد تشغيلات مسجلة';
+  document.getElementById('batchesList').innerHTML = rows.map(b => `<div style="margin:6px 0;display:flex;gap:12px;align-items:center"><span>عبوة: <strong>${b.packs}</strong></span><span>جزء: <strong>${b.parts}</strong></span><span>صلاحية: <strong>${b.expiry_date}</strong></span><button class="btn btn-danger" onclick="delBatch(${b.id})">حذف</button></div>`).join('') || 'لا توجد تشغيلات مسجلة';
+  window.scrollTo({top: 0, behavior: 'smooth'});
 }
 async function addBatch() {
   await fetch(`/api/items/${activeItemId}/batches`, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ packs: b_packs.value, parts: b_parts.value, expiry_date: b_exp.value }) });
-  openBatches(activeItemId, document.getElementById('batchTitle').textContent.replace('تشغيلات وصلاحيات: ','')); loadItems();
+  openBatches(activeItemId, document.getElementById('batchTitle').textContent.replace('تشغيلات وصلاحيات: ','')); loadItems(); loadStats();
 }
-async function delBatch(bid) { await fetch('/api/batches/' + bid, {method:'DELETE'}); openBatches(activeItemId, document.getElementById('batchTitle').textContent.replace('تشغيلات وصلاحيات: ','')); loadItems(); }
+async function delBatch(bid) { await fetch('/api/batches/' + bid, {method:'DELETE'}); openBatches(activeItemId, document.getElementById('batchTitle').textContent.replace('تشغيلات وصلاحيات: ','')); loadItems(); loadStats(); }
+
+async function uploadCsv() {
+  const f = document.getElementById('csvFile').files[0];
+  if (!f) return;
+  const fd = new FormData();
+  fd.append('file', f);
+  fd.append('update_prices', '1');
+  const d = await (await fetch('/api/items/import_csv', { method: 'POST', body: fd })).json();
+  if (d.ok) {
+    alert(`تم الاستيراد بنجاح:
+- أصناف جديدة: ${d.added}
+- تحديث أسعار: ${d.updated}
+- تم تخطي: ${d.skipped}`);
+    loadItems(); loadStats();
+  } else alert('خطأ: ' + (d.error || 'فشل الاستيراد'));
+  document.getElementById('csvFile').value = '';
+}
+
+loadStats();
 loadItems();
 </script>
-</body>
-</html>
+{% endblock %}

@@ -1,9 +1,18 @@
 import sqlite3
 import os
+import sys
+import csv
 import shutil
 from datetime import datetime
 
 DB_NAME = "pharmacy.db"
+
+def get_resource_path(rel_path):
+    if getattr(sys, 'frozen', False):
+        base = sys._MEIPASS
+    else:
+        base = os.path.dirname(os.path.abspath(__file__))
+    return os.path.join(base, rel_path)
 
 def get_db():
     conn = sqlite3.connect(DB_NAME)
@@ -19,6 +28,78 @@ def backup_db(label="manual"):
     dest = os.path.join("backups", f"pharmacy_{label}_{ts}.db")
     shutil.copy2(DB_NAME, dest)
     return dest
+
+def import_drugs_from_csv(csv_path, conn=None, update_prices=False):
+    close_after = False
+    if conn is None:
+        conn = get_db()
+        close_after = True
+
+    c = conn.cursor()
+    existing = {r[0].strip().lower(): r[1] for r in c.execute("SELECT name, id FROM items").fetchall() if r[0]}
+
+    to_insert = []
+    to_update = []
+    skipped = 0
+
+    with open(csv_path, "r", encoding="utf-8-sig", newline="") as f:
+        reader = csv.DictReader(f)
+        for row in reader:
+            name_en = (row.get("commercial_name_en") or row.get("name") or "").strip()
+            if not name_en:
+                skipped += 1
+                continue
+            name_ar = (row.get("commercial_name_ar") or row.get("name_ar") or "").strip()
+            generic = (row.get("scientific_name") or row.get("generic_name") or "").strip()
+            company = (row.get("manufacturer") or row.get("company") or "").strip()
+            drug_class = (row.get("drug_class") or "").strip()
+            route = (row.get("route") or "").strip()
+            barcode = (row.get("barcode") or "").strip() or None
+            try:
+                price = float(row.get("price_egp") or row.get("public_price") or 0)
+            except (ValueError, TypeError):
+                price = 0.0
+
+            key = name_en.lower()
+            if key in existing:
+                if update_prices and price > 0:
+                    to_update.append((price, name_ar, generic, company, drug_class, route, existing[key]))
+                else:
+                    skipped += 1
+                continue
+
+            existing[key] = -1
+            # min_stock = 0 للأصناف المستوردة حتى لا تمتلئ شاشة النواقص بـ 25 ألف صنف
+            to_insert.append((
+                barcode, "", name_en, name_ar, generic, company, drug_class, route, "",
+                1, price, 0.0, 0.0, 0, 0
+            ))
+
+    if to_insert:
+        c.executemany("""
+            INSERT INTO items (
+                barcode, short_code, name, name_ar, generic_name, company,
+                drug_class, route, shelf, units_per_pack, public_price,
+                last_purchase_discount, last_real_cost, min_stock, is_imported
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """, to_insert)
+
+    if to_update:
+        c.executemany("""
+            UPDATE items
+            SET public_price = ?,
+                name_ar = CASE WHEN name_ar = '' THEN ? ELSE name_ar END,
+                generic_name = CASE WHEN generic_name = '' THEN ? ELSE generic_name END,
+                company = CASE WHEN company = '' THEN ? ELSE company END,
+                drug_class = CASE WHEN drug_class = '' THEN ? ELSE drug_class END,
+                route = CASE WHEN route = '' THEN ? ELSE route END
+            WHERE id = ?
+        """, to_update)
+
+    conn.commit()
+    if close_after:
+        conn.close()
+    return len(to_insert), len(to_update), skipped
 
 def init_db():
     conn = get_db()
@@ -39,14 +120,17 @@ def init_db():
         barcode TEXT UNIQUE,
         short_code TEXT,
         name TEXT NOT NULL,
-        generic_name TEXT,
-        company TEXT,
-        shelf TEXT,
+        name_ar TEXT DEFAULT '',
+        generic_name TEXT DEFAULT '',
+        company TEXT DEFAULT '',
+        drug_class TEXT DEFAULT '',
+        route TEXT DEFAULT '',
+        shelf TEXT DEFAULT '',
         units_per_pack INTEGER DEFAULT 1,
         public_price REAL NOT NULL DEFAULT 0,
         last_purchase_discount REAL DEFAULT 0,
         last_real_cost REAL DEFAULT 0,
-        min_stock INTEGER DEFAULT 2,
+        min_stock INTEGER DEFAULT 0,
         is_imported INTEGER DEFAULT 0
     )
     """)
@@ -179,7 +263,7 @@ def init_db():
     c.execute("""
     CREATE TABLE IF NOT EXISTS expenses (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
-        kind TEXT NOT NULL, -- 'expense' أو 'income'
+        kind TEXT NOT NULL,
         title TEXT NOT NULL,
         amount REAL NOT NULL,
         notes TEXT,
@@ -191,7 +275,7 @@ def init_db():
     c.execute("""
     CREATE TABLE IF NOT EXISTS daily_closings (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
-        closing_type TEXT DEFAULT 'day', -- 'shift' أو 'day'
+        closing_type TEXT DEFAULT 'day',
         employee_name TEXT,
         total_sales REAL DEFAULT 0,
         total_purchases REAL DEFAULT 0,
@@ -202,6 +286,32 @@ def init_db():
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     )
     """)
+
+    # ترقية تلقائية لقواعد البيانات القديمة بدون مسح أي بيانات
+    migrations = [
+        ("items", "name_ar", "TEXT DEFAULT ''"),
+        ("items", "drug_class", "TEXT DEFAULT ''"),
+        ("items", "route", "TEXT DEFAULT ''"),
+        ("items", "last_real_cost", "REAL DEFAULT 0"),
+        ("batches", "real_unit_cost", "REAL DEFAULT 0"),
+        ("customers", "last_visit", "TEXT"),
+        ("suppliers", "notes", "TEXT"),
+        ("sales", "employee_name", "TEXT DEFAULT 'مدير الصيدلية'"),
+        ("sale_items", "unit_cost", "REAL DEFAULT 0"),
+        ("purchase_items", "real_unit_cost", "REAL DEFAULT 0"),
+    ]
+    for tbl, col, col_def in migrations:
+        existing_cols = [r[1] for r in c.execute(f"PRAGMA table_info({tbl})").fetchall()]
+        if col not in existing_cols:
+            c.execute(f"ALTER TABLE {tbl} ADD COLUMN {col} {col_def}")
+
+    # فهارس لتسريع البحث وسط 25,000+ دواء
+    c.execute("CREATE INDEX IF NOT EXISTS idx_items_name ON items(name)")
+    c.execute("CREATE INDEX IF NOT EXISTS idx_items_name_ar ON items(name_ar)")
+    c.execute("CREATE INDEX IF NOT EXISTS idx_items_generic ON items(generic_name)")
+    c.execute("CREATE INDEX IF NOT EXISTS idx_items_barcode ON items(barcode)")
+    c.execute("CREATE INDEX IF NOT EXISTS idx_items_short_code ON items(short_code)")
+    c.execute("CREATE INDEX IF NOT EXISTS idx_batches_item_id ON batches(item_id)")
 
     # الإعدادات الافتراضية
     default_settings = {
@@ -215,11 +325,11 @@ def init_db():
         "allow_duplicate_item": "0",
         "remove_shortage_on_purchase": "1",
         "auto_backup_on_close": "1",
+        "egyptian_drugs_seeded": "0",
     }
     for k, v in default_settings.items():
         c.execute("INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)", (k, v))
 
-    # بيانات أولية افتراضية لأول تشغيل فقط
     if c.execute("SELECT COUNT(*) FROM customers").fetchone()[0] == 0:
         c.execute("INSERT INTO customers (name, cash_only) VALUES ('عميل نقدي', 1)")
 
@@ -229,19 +339,14 @@ def init_db():
     if c.execute("SELECT COUNT(*) FROM employees").fetchone()[0] == 0:
         c.execute("INSERT INTO employees (name, username, password, role) VALUES ('مدير الصيدلية', 'admin', '1234', 'admin')")
 
-    if c.execute("SELECT COUNT(*) FROM items").fetchone()[0] == 0:
-        sample_items = [
-            ("62210001", "101", "DAFLON 500MG F.C. TAB.", "Diosmin + Hesperidin", "Servier", "A1", 2, 64.5, 20, 51.6, 5),
-            ("62210002", "102", "BIOVIT 12 DEPOT 2 AMP.", "Hydroxocobalamin", "Amoun", "B2", 2, 10.5, 25, 7.88, 10),
-            ("62210003", "103", "DURICEF 500MG /5ML SUSP.", "Cefadroxil", "BMS", "C1", 1, 27.0, 25, 20.25, 5),
-        ]
-        c.executemany("""
-            INSERT INTO items (barcode, short_code, name, generic_name, company, shelf, units_per_pack, public_price, last_purchase_discount, last_real_cost, min_stock)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        """, sample_items)
-        c.execute("INSERT INTO batches (item_id, packs, parts, expiry_date, real_unit_cost) VALUES (1, 5, 0, '11-2027', 51.6)")
-        c.execute("INSERT INTO batches (item_id, packs, parts, expiry_date, real_unit_cost) VALUES (2, 18, 1, '05-2028', 7.88)")
-        c.execute("INSERT INTO batches (item_id, packs, parts, expiry_date, real_unit_cost) VALUES (3, 4, 0, '09-2027', 20.25)")
+    # استيراد قاعدة بيانات الأدوية المصرية تلقائياً أول مرة
+    seeded_row = c.execute("SELECT value FROM settings WHERE key = 'egyptian_drugs_seeded'").fetchone()
+    items_count = c.execute("SELECT COUNT(*) FROM items").fetchone()[0]
+    csv_path = get_resource_path(os.path.join("data", "egyptian-drugs.csv"))
+    if (not seeded_row or seeded_row[0] != "1") and items_count < 1000 and os.path.exists(csv_path):
+        added, _, _ = import_drugs_from_csv(csv_path, conn=conn, update_prices=False)
+        c.execute("INSERT OR REPLACE INTO settings (key, value) VALUES ('egyptian_drugs_seeded', '1')")
+        print(f"Loaded {added} Egyptian drugs from database.")
 
     conn.commit()
     conn.close()

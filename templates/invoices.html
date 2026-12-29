@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}سجل الفواتير (PDF A4){% endblock %}
+{% block content %}
+<div class="page-header">
+  <h1>سجل الفواتير (طباعة / PDF A4)</h1>
+</div>
+<div class="tabs">
+  <button id="tabSales" class="tab-btn active" onclick="showTab('sales')">🛒 فواتير المبيعات</button>
+  <button id="tabPurchases" class="tab-btn" onclick="showTab('purchases')">📦 فواتير المشتريات</button>
+</div>
+
+<div id="salesSection">
+  <table>
+    <thead><tr><th>رقم الفاتورة</th><th>التاريخ</th><th>العميل</th><th>الإجمالي</th><th>الخصم</th><th>الصافي</th><th>المدفوع</th><th>المتبقي</th><th>طباعة / PDF</th></tr></thead>
+    <tbody id="salesList"></tbody>
+  </table>
+</div>
+
+<div id="purchasesSection" style="display:none;">
+  <table>
+    <thead><tr><th>رقم الفاتورة</th><th>التاريخ</th><th>المورد</th><th>إجمالي الجمهور</th><th>إجمالي الصيدلي</th><th>المدفوع</th><th>المتبقي</th><th>طباعة / PDF</th></tr></thead>
+    <tbody id="purchasesList"></tbody>
+  </table>
+</div>
+
+<script>
+function showTab(t) {
+  document.getElementById('salesSection').style.display = t === 'sales' ? 'block' : 'none';
+  document.getElementById('purchasesSection').style.display = t === 'purchases' ? 'block' : 'none';
+  document.getElementById('tabSales').classList.toggle('active', t === 'sales');
+  document.getElementById('tabPurchases').classList.toggle('active', t === 'purchases');
+}
+
+async function loadInvoices() {
+  const d = await (await fetch('/api/invoices')).json();
+  document.getElementById('salesList').innerHTML = d.sales.map(s => `
+    <tr>
+      <td><strong>#${s.id}</strong></td>
+      <td>${s.created_at}</td>
+      <td>${s.customer_name}</td>
+      <td>${Number(s.total_before).toFixed(2)}</td>
+      <td>${Number(s.discount).toFixed(2)}</td>
+      <td><strong>${Number(s.total_after).toFixed(2)}</strong></td>
+      <td>${Number(s.paid).toFixed(2)}</td>
+      <td>${Number(s.remaining).toFixed(2)}</td>
+      <td><a class="btn btn-primary" style="text-decoration:none; padding:5px 12px; font-size:12px;" target="_blank" href="/print/sale/${s.id}">🖨️ PDF A4</a></td>
+    </tr>
+  `).join('') || '<tr><td colspan="9">لا توجد فواتير مبيعات مسجلة بعد</td></tr>';
+
+  document.getElementById('purchasesList').innerHTML = d.purchases.map(p => `
+    <tr>
+      <td><strong>#${p.id}</strong></td>
+      <td>${p.created_at}</td>
+      <td>${p.supplier_name}</td>
+      <td>${Number(p.total_public).toFixed(2)}</td>
+      <td><strong>${Number(p.total_net).toFixed(2)}</strong></td>
+      <td>${Number(p.paid).toFixed(2)}</td>
+      <td>${Number(p.remaining).toFixed(2)}</td>
+      <td><a class="btn btn-teal" style="text-decoration:none; padding:5px 12px; font-size:12px;" target="_blank" href="/print/purchase/${p.id}">🖨️ PDF A4</a></td>
+    </tr>
+  `).join('') || '<tr><td colspan="8">لا توجد فواتير مشتريات مسجلة بعد</td></tr>';
+}
+loadInvoices();
+</script>
+{% endblock %}

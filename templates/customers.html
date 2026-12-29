@@ -1,22 +1,19 @@
-<!DOCTYPE html>
-<html lang="ar" dir="rtl">
-<head><meta charset="UTF-8"><title>العملاء والنقاط</title>
-<style>body{font-family:Tahoma,Arial,sans-serif;background:#f4f6f9;padding:15px}.header{background:#1565c0;color:#fff;padding:10px 15px;border-radius:6px;display:flex;justify-content:space-between;margin-bottom:12px}.header a{color:#ffeb3b;text-decoration:none;font-weight:bold}.box{background:#fff;padding:10px;border-radius:6px;margin-bottom:10px}input,button{padding:6px;margin:2px}table{width:100%;border-collapse:collapse;background:#fff}th,td{border:1px solid #ccc;padding:6px;text-align:center}th{background:#bbdefb}</style>
-</head>
-<body>
-<div class="header"><div><strong>بيانات العملاء والمديونيات والنقاط</strong></div><a href="/">العودة للرئيسية</a></div>
-<div class="box">
+{% extends "base.html" %}
+{% block title %}العملاء والنقاط{% endblock %}
+{% block content %}
+<div class="page-header"><h1>بيانات العملاء والمديونيات والنقاط</h1><button class="btn btn-dark no-print" onclick="window.print()">🖨️ طباعة / PDF A4</button></div>
+<div class="card-box no-print" style="display:flex;gap:8px;flex-wrap:wrap">
   <input id="c_name" placeholder="اسم العميل">
   <input id="c_phone" placeholder="موبايل">
   <input id="c_addr" placeholder="عنوان">
-  <input id="c_lim" type="number" placeholder="حد الائتمان">
-  <button onclick="addCust()">إضافة عميل</button>
+  <input id="c_lim" type="number" placeholder="حد الائتمان" style="width:130px">
+  <button class="btn btn-primary" onclick="addCust()">+ إضافة عميل</button>
 </div>
 <table><thead><tr><th>ID</th><th>الاسم</th><th>موبايل</th><th>المديونية</th><th>حد الائتمان</th><th>النقاط</th><th>آخر تعامل</th></tr></thead><tbody id="list"></tbody></table>
 <script>
 async function load(){
   const rows = await (await fetch('/api/customers')).json();
-  document.getElementById('list').innerHTML = rows.map(r=>`<tr><td>${r.id}</td><td>${r.name}</td><td>${r.phone||'-'}</td><td>${r.debt}</td><td>${r.credit_limit}</td><td>${r.points}</td><td>${r.last_visit||'-'}</td></tr>`).join('');
+  document.getElementById('list').innerHTML = rows.map(r=>`<tr><td>${r.id}</td><td style="font-weight:700">${r.name}</td><td>${r.phone||'-'}</td><td>${r.debt}</td><td>${r.credit_limit}</td><td>${r.points}</td><td>${r.last_visit||'-'}</td></tr>`).join('');
 }
 async function addCust(){
   if(!c_name.value.trim()) return alert('اكتب الاسم');
@@ -25,4 +22,4 @@ async function addCust(){
 }
 load();
 </script>
-</body></html>
+{% endblock %}

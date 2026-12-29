@@ -1,14 +1,14 @@
-<!DOCTYPE html>
-<html lang="ar" dir="rtl">
-<head><meta charset="UTF-8"><title>كشف النواقص</title>
-<style>body{font-family:Tahoma,Arial,sans-serif;background:#fffde7;padding:15px}.header{background:#f57f17;color:#fff;padding:10px 15px;border-radius:6px;display:flex;justify-content:space-between;margin-bottom:12px}.header a{color:#fff;text-decoration:none;font-weight:bold}table{width:100%;border-collapse:collapse;background:#fff}th,td{border:1px solid #ccc;padding:7px;text-align:center}th{background:#ffe082}</style>
-</head>
-<body>
-<div class="header"><div><strong>كشف النواقص (نظام حد الطلب)</strong></div><a href="/">العودة للرئيسية</a></div>
-<table><thead><tr><th>اسم الصنف</th><th>الشركة</th><th>الرف</th><th>الرصيد الحالي</th><th>حد الطلب</th><th>سعر الجمهور</th></tr></thead><tbody id="list"></tbody></table>
+{% extends "base.html" %}
+{% block title %}كشف النواقص{% endblock %}
+{% block content %}
+<div class="page-header"><h1>كشف النواقص (نظام حد الطلب)</h1><button class="btn btn-dark no-print" onclick="window.print()">🖨️ طباعة / PDF A4</button></div>
+<table>
+  <thead><tr><th>اسم الصنف</th><th>الشركة</th><th>الرف</th><th>الرصيد الحالي</th><th>حد الطلب</th><th>سعر الجمهور</th></tr></thead>
+  <tbody id="list"></tbody>
+</table>
 <script>
 fetch('/api/shortages').then(r=>r.json()).then(rows=>{
-  document.getElementById('list').innerHTML = rows.map(r=>`<tr><td style="text-align:left">${r.name}</td><td>${r.company||'-'}</td><td>${r.shelf||'-'}</td><td style="color:#c62828;font-weight:bold">${r.total_packs}</td><td>${r.min_stock}</td><td>${r.public_price}</td></tr>`).join('') || '<tr><td colspan="6">لا توجد نواقص حالياً</td></tr>';
+  document.getElementById('list').innerHTML = rows.map(r=>`<tr><td style="text-align:right;font-weight:700">${r.name}</td><td>${r.company||'-'}</td><td>${r.shelf||'-'}</td><td style="color:#dc2626;font-weight:700">${r.total_packs}</td><td>${r.min_stock}</td><td>${r.public_price}</td></tr>`).join('') || '<tr><td colspan="6">لا توجد نواقص حالياً</td></tr>';
 });
 </script>
-</body></html>
+{% endblock %}

@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <title>{% block title %}نظام إدارة الصيدلية{% endblock %}</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand">
+      <h2>{{ settings.get('pharmacy_name_ar', 'نظام الصيدلية') }}</h2>
+      <small>نظام محلي أوفلاين • بورت 5050</small>
+    </div>
+    <nav class="nav">
+      <a href="/" class="{{ 'active' if active_page=='index' else '' }}">🏠 الرئيسية</a>
+      <a href="/sales" class="{{ 'active' if active_page=='sales' else '' }}">🛒 المبيعات (POS)</a>
+      <a href="/purchases" class="{{ 'active' if active_page=='purchases' else '' }}">📦 المشتريات</a>
+      <a href="/invoices" class="{{ 'active' if active_page=='invoices' else '' }}">🧾 سجل الفواتير (PDF)</a>
+      <a href="/items" class="{{ 'active' if active_page=='items' else '' }}">💊 الأدوية والصلاحيات</a>
+      <a href="/shortages" class="{{ 'active' if active_page=='shortages' else '' }}">⚠️ النواقص</a>
+      <a href="/customers" class="{{ 'active' if active_page=='customers' else '' }}">👥 العملاء والنقاط</a>
+      <a href="/suppliers" class="{{ 'active' if active_page=='suppliers' else '' }}">🚚 الموردين</a>
+      <a href="/closing" class="{{ 'active' if active_page=='closing' else '' }}">💰 تقفيل اليوم والشيفت</a>
+      <a href="/settings" class="{{ 'active' if active_page=='settings' else '' }}">⚙️ الإعدادات</a>
+    </nav>
+    <div class="sidebar-footer">قاعدة البيانات: pharmacy.db</div>
+  </aside>
+  <main class="main">
+    <div class="print-header">
+      <div>
+        <strong style="font-size:18px;">{{ settings.get('pharmacy_name_ar', 'نظام الصيدلية') }}</strong>
+        {% if settings.get('pharmacy_name_en') %}<div style="font-size:12px;color:#475569;">{{ settings.get('pharmacy_name_en') }}</div>{% endif %}
+      </div>
+      <div style="text-align:left;font-size:12px;">
+        {% if settings.get('address') %}<div>{{ settings.get('address') }}</div>{% endif %}
+        {% if settings.get('phone') %}<div>تليفون: {{ settings.get('phone') }}</div>{% endif %}
+        <div id="printDate"></div>
+      </div>
+    </div>
+    {% block content %}{% endblock %}
+  </main>
+  <script>
+    const pd = document.getElementById('printDate');
+    if (pd) pd.textContent = 'تاريخ الطباعة: ' + new Date().toLocaleString('ar-EG');
+  </script>
+</body>
+</html>

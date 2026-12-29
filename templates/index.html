@@ -1,48 +1,28 @@
-<!DOCTYPE html>
-<html lang="ar" dir="rtl">
-<head>
-<meta charset="UTF-8">
-<title>نظام إدارة الصيدلية</title>
-<style>
-  body { font-family: Tahoma, Arial, sans-serif; background: #eef3f8; margin: 0; padding: 0; }
-  .topbar { background: #1e3a5f; color: #fff; padding: 12px 20px; display: flex; justify-content: space-between; align-items: center; }
-  .grid { max-width: 780px; margin: 50px auto; display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; padding: 10px; }
-  .card { display: flex; align-items: center; justify-content: center; height: 100px; border-radius: 10px; text-decoration: none; font-size: 20px; font-weight: bold; color: #111; box-shadow: 0 3px 8px rgba(0,0,0,0.12); transition: transform 0.1s; }
-  .card:hover { transform: scale(1.03); }
-  .green { background: linear-gradient(135deg, #6ee76e, #36b936); }
-  .pink { background: linear-gradient(135deg, #ffb6e1, #f07cc0); }
-  .blue { background: linear-gradient(135deg, #bfe3ff, #6cb8f0); }
-  .yellow { background: linear-gradient(135deg, #fff59d, #f5d142); }
-  .gray { background: linear-gradient(135deg, #e0e0e0, #b8b8b8); }
-  .footer { text-align: center; color: #555; margin-top: 20px; font-size: 13px; }
-</style>
-</head>
-<body>
-  <div class="topbar">
-    <div><strong>{{ settings.get('pharmacy_name_ar', 'نظام إدارة الصيدلية') }}</strong> — يعمل محلياً أوفلاين</div>
-    <div>مدير الصيدلية</div>
-  </div>
-  <div class="grid">
-    <a class="card green" href="/sales">المبيعات (POS)</a>
-    <a class="card pink" href="/purchases">المشتريات</a>
-    <a class="card yellow" href="/closing">تقفيل اليوم والشيفت</a>
+{% extends "base.html" %}
+{% block title %}الرئيسية - نظام الصيدلية{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h1>لوحة التحكم السريعة</h1>
+  <button class="btn btn-dark" onclick="doBackup()">💾 نسخة احتياطية فورية</button>
+</div>
+<div class="dash-grid">
+  <a class="dash-card c-green" href="/sales"><h3>🛒 المبيعات (POS)</h3><span>بيع سريع بالباركود أو الاسم + طباعة PDF A4</span></a>
+  <a class="dash-card c-blue" href="/purchases"><h3>📦 المشتريات</h3><span>حساب الخصم ثنائي الاتجاه + التكلفة بعد البونص</span></a>
+  <a class="dash-card c-purple" href="/invoices"><h3>🧾 سجل الفواتير (PDF A4)</h3><span>عرض وإعادة طباعة فواتير المبيعات والمشتريات</span></a>
 
-    <a class="card green" href="/customers">العملاء والنقاط</a>
-    <a class="card blue" href="/suppliers">الموردين</a>
-    <a class="card yellow" href="/shortages">النواقص</a>
+  <a class="dash-card c-green" href="/items"><h3>💊 الأدوية والصلاحيات</h3><span>إضافة أصناف وضبط التشغيلات وتواريخ الصلاحية</span></a>
+  <a class="dash-card c-rose" href="/shortages"><h3>⚠️ كشف النواقص</h3><span>الأصناف التي وصلت لحد الطلب تلقائياً</span></a>
+  <a class="dash-card c-amber" href="/closing"><h3>💰 تقفيل اليوم والشيفت</h3><span>المصروفات، صافي النقدية، ونسخة احتياطية</span></a>
 
-    <a class="card green" href="/items">الأدوية والصلاحيات</a>
-    <a class="card pink" href="/settings">الإعدادات والنسخ الاحتياطي</a>
-    <a class="card gray" href="#" onclick="doBackup()">نسخة احتياطية فورية</a>
-  </div>
-  <div class="footer">بورت التشغيل: 5050 | قاعدة البيانات: pharmacy.db (SQLite محلية)</div>
+  <a class="dash-card c-purple" href="/customers"><h3>👥 العملاء والنقاط</h3><span>المديونيات، حد الائتمان، ونظام النقاط</span></a>
+  <a class="dash-card c-blue" href="/suppliers"><h3>🚚 الموردين والمخازن</h3><span>حسابات الشركات والمخازن والمستحقات</span></a>
+  <a class="dash-card c-slate" href="/settings"><h3>⚙️ إعدادات الصيدلية</h3><span>الاسم، العنوان، التليفون، والسجل الضريبي</span></a>
+</div>
 <script>
 async function doBackup(){
   const r = await fetch('/api/backup', {method:'POST'});
   const d = await r.json();
-  alert('تم حفظ النسخة الاحتياطية في:
-' + d.backup_file);
+  alert('تم حفظ النسخة الاحتياطية في:\n' + d.backup_file);
 }
 </script>
-</body>
-</html>
+{% endblock %}

@@ -1,60 +1,46 @@
-<!DOCTYPE html>
-<html lang="ar" dir="rtl">
-<head>
-<meta charset="UTF-8">
-<title>شاشة المشتريات</title>
-<style>
-  body { font-family: Tahoma, Arial, sans-serif; background: #fffde7; margin: 0; padding: 15px; }
-  .header { background: #2c4a9e; color: #fff; padding: 10px 15px; border-radius: 6px; display: flex; justify-content: space-between; margin-bottom: 10px; }
-  .header a { color: #ffeb3b; text-decoration: none; font-weight: bold; }
-  .search-grid { display: grid; grid-template-columns: 1fr 1.5fr 200px; gap: 10px; margin-bottom: 10px; }
-  .input-group { display: flex; gap: 5px; }
-  input, select, button { padding: 6px; font-size: 13px; border: 1px solid #aaa; border-radius: 4px; }
-  .btn-add { background: #1976d2; color: #fff; border: none; cursor: pointer; font-weight: bold; white-space: nowrap; }
-  .btn-add-bc { background: #00796b; color: #fff; border: none; cursor: pointer; font-weight: bold; white-space: nowrap; }
-  table { width: 100%; border-collapse: collapse; background: #fff; margin-bottom: 12px; }
-  th, td { border: 1px solid #ccc; padding: 5px; text-align: center; }
-  th { background: #e6ee9c; }
-  .results { background: #fff; border: 1px solid #bbb; max-height: 150px; overflow-y: auto; margin-bottom: 10px; }
-  .res-item { padding: 6px 10px; cursor: pointer; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; }
-  .res-item:hover { background: #f9fbe7; }
-  .totals { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; background: #e1f5fe; padding: 12px; border-radius: 6px; }
-  .btn-save { background: #1565c0; color: #fff; border: none; padding: 10px 20px; font-weight: bold; cursor: pointer; margin-top: 10px; }
-  .real-cost { color: #2e7d32; font-weight: bold; }
-</style>
-</head>
-<body>
-  <div class="header">
-    <div><strong>شاشة المشتريات (حساب ثنائي الاتجاه + التكلفة الحقيقية بعد البونص)</strong></div>
-    <a href="/">العودة للرئيسية</a>
-  </div>
+{% extends "base.html" %}
+{% block title %}شاشة المشتريات{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h1>شاشة المشتريات (حساب ثنائي الاتجاه + التكلفة بعد البونص)</h1>
+  <a href="/invoices" class="btn btn-dark" style="text-decoration:none;">🧾 سجل الفواتير والطباعة (PDF A4)</a>
+</div>
+<div class="card-box">
   <div class="search-grid">
     <div class="input-group">
-      <input id="bc" style="flex:1" placeholder="الباركود أو الكود المختصر..." autofocus onkeydown="if(event.key==='Enter') addByBarcode()">
-      <button class="btn-add-bc" onclick="addByBarcode()">إضافة بالباركود</button>
+      <input id="bc" placeholder="الباركود أو الكود المختصر..." autofocus onkeydown="if(event.key==='Enter') addByBarcode()">
+      <button class="btn btn-teal" onclick="addByBarcode()">إضافة بالباركود</button>
     </div>
     <div class="input-group">
-      <input id="q" style="flex:1" placeholder="ابحث بالاسم التجاري أو العلمي..." oninput="searchByName()" onkeydown="if(event.key==='Enter') addFirstNameMatch()">
-      <button class="btn-add" onclick="addFirstNameMatch()">إضافة بالاسم</button>
+      <input id="q" placeholder="ابحث بالاسم العربي أو الإنجليزي أو المادة الفعالة..." oninput="debouncedSearch()" onkeydown="if(event.key==='Enter') addFirstNameMatch()">
+      <button class="btn btn-primary" onclick="addFirstNameMatch()">إضافة بالاسم</button>
     </div>
     <select id="supplier_id">
       {% for s in suppliers %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}
     </select>
   </div>
   <div id="results" class="results" style="display:none;"></div>
-  <table>
-    <thead><tr><th>م</th><th>اسم الصنف</th><th>عبوة</th><th>بونص</th><th>سعر الجمهور</th><th>خصم.س %</th><th>سعر الصيدلي</th><th>إجمالي صيدلي</th><th>التكلفة الحقيقية/علبة</th><th>الصلاحية</th><th>حذف</th></tr></thead>
-    <tbody id="cart"></tbody>
-  </table>
-  <div class="totals">
-    <div>إجمالي الجمهور: <strong id="t_pub">0.00</strong></div>
-    <div>إجمالي الصيدلي: <strong id="t_net" style="color:#1565c0; font-size:17px;">0.00</strong></div>
-    <div>خصم نقدي: <input id="cash_discount" type="number" value="0" style="width:70px" oninput="calc()"></div>
-    <div>المدفوع: <input id="paid" type="number" value="0" style="width:80px"></div>
-  </div>
-  <button class="btn-save" onclick="savePurchase()">حفظ فاتورة الشراء</button>
+</div>
+
+<table>
+  <thead><tr><th>م</th><th>اسم الصنف</th><th>عبوة</th><th>بونص</th><th>سعر الجمهور</th><th>خصم.س %</th><th>سعر الصيدلي</th><th>إجمالي صيدلي</th><th>التكلفة الحقيقية/علبة</th><th>الصلاحية</th><th>حذف</th></tr></thead>
+  <tbody id="cart"></tbody>
+</table>
+
+<div class="totals-bar blue-bar">
+  <div>إجمالي الجمهور: <strong id="t_pub">0.00</strong></div>
+  <div>إجمالي الصيدلي: <strong id="t_net" style="color:#0284c7; font-size:18px;">0.00</strong></div>
+  <div>خصم نقدي: <input id="cash_discount" type="number" value="0" style="width:80px" oninput="calc()"></div>
+  <div>المدفوع: <input id="paid" type="number" value="0" style="width:90px"></div>
+</div>
+<div style="margin-top:12px; display:flex; gap:10px; align-items:center;">
+  <button class="btn btn-primary" style="padding:11px 26px; font-size:15px;" onclick="savePurchase()">💾 حفظ فاتورة الشراء</button>
+  <a id="lastPrintBtn" href="#" target="_blank" class="btn btn-dark" style="display:none; text-decoration:none; padding:11px 20px;">🖨️ طباعة آخر فاتورة شراء (PDF A4)</a>
+</div>
+
 <script>
-let cart = [], lastMatches = [];
+let cart = [], lastMatches = [], searchTimer = null;
+function debouncedSearch(){ clearTimeout(searchTimer); searchTimer = setTimeout(searchByName, 140); }
 async function addByBarcode() {
   const bc = document.getElementById('bc').value.trim(); if (!bc) return;
   const items = await (await fetch('/api/items/search?q=' + encodeURIComponent(bc))).json();
@@ -66,7 +52,7 @@ async function searchByName() {
   const q = document.getElementById('q').value.trim(), box = document.getElementById('results');
   if (!q) { box.style.display = 'none'; lastMatches = []; return; }
   lastMatches = await (await fetch('/api/items/search?q=' + encodeURIComponent(q))).json();
-  box.innerHTML = lastMatches.map(it => `<div class="res-item" onclick='addItem(${JSON.stringify(it)})'><span><strong>${it.name}</strong></span><span>جمهور: ${it.public_price} | آخر خصم: ${it.last_purchase_discount}%</span></div>`).join('');
+  box.innerHTML = lastMatches.map(it => `<div class="res-item" onclick='addItem(${JSON.stringify(it)})'><span><strong>${it.name}</strong> ${it.name_ar ? '— <span style="color:#0284c7">' + it.name_ar + '</span>' : ''}</span><span>جمهور: ${it.public_price} | آخر خصم: ${it.last_purchase_discount}%</span></div>`).join('');
   box.style.display = lastMatches.length ? 'block' : 'none';
 }
 async function addFirstNameMatch() { if (!lastMatches.length) await searchByName(); if (!lastMatches.length) return alert('لم يتم العثور على صنف'); addItem(lastMatches[0]); }
@@ -95,7 +81,7 @@ function fromNetUnit(i, val) {
 }
 function removeRow(i) { cart.splice(i, 1); render(); }
 function render() {
-  document.getElementById('cart').innerHTML = cart.map((r, i) => `<tr><td>${i+1}</td><td style="text-align:left">${r.name}</td><td><input type="number" min="1" value="${r.packs}" style="width:50px" onchange="cart[${i}].packs=Number(this.value)||1;fromPublicOrDisc(${i})"></td><td><input type="number" min="0" value="${r.bonus}" style="width:45px" onchange="cart[${i}].bonus=Number(this.value)||0;fromPublicOrDisc(${i})"></td><td><input type="number" step="0.01" value="${r.public_price.toFixed(2)}" style="width:65px" onchange="cart[${i}].public_price=Number(this.value)||0;fromPublicOrDisc(${i})"></td><td><input type="number" step="0.1" value="${r.discount_pct}" style="width:55px" onchange="cart[${i}].discount_pct=Number(this.value)||0;fromPublicOrDisc(${i})"></td><td><input type="number" step="0.01" value="${r.net_unit.toFixed(2)}" style="width:65px" onchange="fromNetUnit(${i},this.value)"></td><td><strong>${r.net_total.toFixed(2)}</strong></td><td class="real-cost">${r.real_unit_cost.toFixed(2)}</td><td><input type="text" value="${r.expiry_date}" style="width:70px" onchange="cart[${i}].expiry_date=this.value"></td><td><button onclick="removeRow(${i})">X</button></td></tr>`).join('');
+  document.getElementById('cart').innerHTML = cart.map((r, i) => `<tr><td>${i+1}</td><td style="text-align:right;font-weight:700">${r.name}</td><td><input type="number" min="1" value="${r.packs}" style="width:58px" onchange="cart[${i}].packs=Number(this.value)||1;fromPublicOrDisc(${i})"></td><td><input type="number" min="0" value="${r.bonus}" style="width:52px" onchange="cart[${i}].bonus=Number(this.value)||0;fromPublicOrDisc(${i})"></td><td><input type="number" step="0.01" value="${r.public_price.toFixed(2)}" style="width:72px" onchange="cart[${i}].public_price=Number(this.value)||0;fromPublicOrDisc(${i})"></td><td><input type="number" step="0.1" value="${r.discount_pct}" style="width:60px" onchange="cart[${i}].discount_pct=Number(this.value)||0;fromPublicOrDisc(${i})"></td><td><input type="number" step="0.01" value="${r.net_unit.toFixed(2)}" style="width:72px" onchange="fromNetUnit(${i},this.value)"></td><td><strong>${r.net_total.toFixed(2)}</strong></td><td class="badge-cost">${r.real_unit_cost.toFixed(2)}</td><td><input type="text" value="${r.expiry_date}" style="width:76px" onchange="cart[${i}].expiry_date=this.value"></td><td><button class="btn btn-danger" onclick="removeRow(${i})">حذف</button></td></tr>`).join('');
   calc();
 }
 function calc() {
@@ -104,9 +90,32 @@ function calc() {
 }
 async function savePurchase() {
   if (!cart.length) return alert('أضف صنفاً واحداً على الأقل');
-  const d = await (await fetch('/api/purchases', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ supplier_id: document.getElementById('supplier_id').value, cash_discount: document.getElementById('cash_discount').value, paid: document.getElementById('paid').value, items: cart }) })).json();
-  if (d.ok) { alert('تم حفظ فاتورة الشراء رقم ' + d.purchase_id + ' وتحديث الأسعار والتكلفة الحقيقية.'); cart = []; render(); } else alert(d.error || 'خطأ');
+  try {
+    const res = await fetch('/api/purchases', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        supplier_id: document.getElementById('supplier_id').value,
+        cash_discount: document.getElementById('cash_discount').value,
+        paid: document.getElementById('paid').value,
+        items: cart
+      })
+    });
+    const d = await res.json();
+    if (res.ok && d.ok) {
+      const btn = document.getElementById('lastPrintBtn');
+      btn.href = '/print/purchase/' + d.purchase_id;
+      btn.style.display = 'inline-block';
+      cart = []; render();
+      if (confirm('تم حفظ فاتورة الشراء رقم ' + d.purchase_id + ' وتحديث الأسعار.\nهل تريد فتحها للطباعة أو الحفظ كـ PDF A4 الآن؟')) {
+        window.open('/print/purchase/' + d.purchase_id, '_blank');
+      }
+    } else {
+      alert('تعذر حفظ فاتورة الشراء: ' + (d.error || res.statusText));
+    }
+  } catch (err) {
+    alert('حدث خطأ أثناء الحفظ: ' + err.message);
+  }
 }
 </script>
-</body>
-</html>
+{% endblock %}
